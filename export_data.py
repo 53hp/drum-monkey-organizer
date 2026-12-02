@@ -12,10 +12,26 @@ from dmparse import notes, parse_midi
 LOOPS = os.path.expanduser('~/Music/Drum Monkey Loops')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loops.json')
 
-ROLE = {36: 'kick', 35: 'kick', 37: 'rim', 38: 'snare', 39: 'clap', 40: 'ghost',
-        42: 'chh', 44: 'chh', 46: 'ohh', 45: 'ltom', 41: 'ltom', 47: 'mtom', 48: 'mtom',
-        51: 'ride', 59: 'ride', 56: 'perc', 54: 'perc', 75: 'perc2', 76: 'perc2', 77: 'perc2',
-        70: 'shaker', 82: 'shaker'}
+# Drum Monkey kit piece (from the index's "drums" column) -> engine role
+PIECE_ROLE = {'KICK': 'kick', 'RIM': 'rim', 'SNARE': 'snare', 'CLAP': 'clap', 'SNAP': 'clap',
+              'OFF SNARE': 'ghost', 'LOW TOM': 'ltom', 'MID TOM': 'mtom', 'CLOSED HAT': 'chh',
+              'OPEN HAT': 'ohh', 'RIDE': 'ride', 'SHAKER': 'shaker', 'PERC': 'perc'}
+
+
+def note_roles(drums):
+    """'KICK→36, PERC→41, PERC→43' -> {36: 'kick', 41: 'perc', 43: 'perc2'}"""
+    out, perc_seen = {}, 0
+    for part in filter(None, (d.strip() for d in drums.split(','))):
+        piece, note = part.rsplit('→', 1)
+        role = PIECE_ROLE.get(piece.strip())
+        if role == 'perc':
+            role = 'perc' if perc_seen == 0 else 'perc2'
+            perc_seen += 1
+        if int(note) == 38:  # a clap/rim standing in for the snare plays the snare lane
+            role = 'snare'
+        if role:
+            out[int(note)] = role
+    return out
 
 
 def main():
@@ -27,8 +43,9 @@ def main():
         bars = int(r['bars'])
         step = ppq // 4
         roles = {}
+        role_of = note_roles(r['drums'])
         for t, p, v in notes(tracks):
-            role = ROLE.get(p)
+            role = role_of.get(p)
             if not role:
                 continue
             s = int(round(t / step)) % (bars * 16)

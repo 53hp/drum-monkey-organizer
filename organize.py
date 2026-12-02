@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Organize Unison Drum Monkey MIDI exports by genre, remapped to standard (General MIDI) drum notes.
+"""Organize Unison Drum Monkey MIDI exports by genre, remapped onto the first 12 drum notes (C1..B1).
 
 - Reads every .mid in the Drum Monkey Exports folder (skips anything inside an `_ignore` folder).
 - Drum Monkey writes Pad 1..8 on notes 60..67; the hidden block in each file says which drum each pad is.
-- Writes copies to OUT/<Genre>/ with kick on 36, snare 38, hats 42/46 and so on.
+- Writes copies to OUT/<Genre>/ with kick on 36 (C1), snare 38, hats 42/46, and every drum inside 36..47.
 - Skips duplicates and files whose notes don't match their pad list (edited test drags).
 - Never modifies or deletes the original exports. Safe to re-run: it rebuilds the output folder.
 """
@@ -15,23 +15,29 @@ from dmparse import metadata, notes, parse_midi, write_midi
 EXPORTS = os.path.expanduser('~/Music/Unison/Unison Drum Monkey/Exports')
 OUT = os.path.expanduser('~/Music/Drum Monkey Loops')
 
-# Preferred General MIDI note per kit piece, then fallbacks if a kit has two of the same kind.
+# The kit lives only on the first 12 notes, C1..B1 (36..47).
+# These seven are filled first; the other five are used when a kit needs more slots.
+PRIORITY = [36, 38, 40, 42, 44, 45, 46]          # C1 D1 E1 F#1 G#1 A1 A#1
+EXTRA = [37, 39, 41, 43, 47]                     # C#1 D#1 F1 G1 B1
+KIT = PRIORITY + EXTRA
+
+# Preferred note per kit piece, then fallbacks if a kit has two of the same kind.
 GM = {
-    'KICK':       [36, 35],
+    'KICK':       [36, 37],
     'RIM':        [37],
     'SNARE':      [38, 40],
-    'CLAP':       [39, 54],
-    'SNAP':       [39, 54],
+    'CLAP':       [39],
+    'SNAP':       [39],
     'OFF SNARE':  [40, 38],
     'LOW TOM':    [45, 41],
-    'MID TOM':    [47, 48],
+    'MID TOM':    [47, 43],
     'CLOSED HAT': [42, 44],
     'OPEN HAT':   [46, 44],
-    'RIDE':       [51, 59],
-    'SHAKER':     [70, 82],
-    'PERC':       [56, 75, 76, 77],
+    'RIDE':       [44, 43],
+    'SHAKER':     [43, 41],
+    'PERC':       [41, 43, 47, 37, 39],
 }
-SPARE = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69]  # anything unknown or still colliding
+SPARE = KIT  # anything unknown or still colliding (a kit has at most 8 pads, so this never runs out)
 
 
 def safe(s):

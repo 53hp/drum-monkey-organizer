@@ -2,10 +2,11 @@
 // Works in Node (for testing) and inside the Max for Live device (v8).
 // Expects a global/argument LOOPS array from export_data.py.
 
-var NOTE = { kick: 36, rim: 37, snare: 38, clap: 39, ghost: 40, chh: 42, ohh: 46,
-  ltom: 45, mtom: 47, ride: 51, perc: 56, perc2: 75, shaker: 70 };
+// Every drum sits on the first 12 notes, C1..B1 (36..47). perc2 shares F1 with perc.
+var NOTE = { kick: 36, rim: 37, snare: 38, clap: 39, ghost: 40, perc: 41, chh: 42, shaker: 43,
+  ride: 44, ltom: 45, ohh: 46, mtom: 47, perc2: 41 };
 var PITCH_ROLE = {};
-for (var r in NOTE) PITCH_ROLE[NOTE[r]] = r;
+for (var r in NOTE) if (!PITCH_ROLE[NOTE[r]]) PITCH_ROLE[NOTE[r]] = r;
 
 var BACKBONE = ['kick', 'snare', 'clap'];
 var HATS = ['chh', 'ohh', 'ride'];
@@ -230,6 +231,14 @@ function generate(loops, opts, len, existing) {
       out.push({ pitch: NOTE[role], start_time: Math.round(t * 10000) / 10000, duration: 0.125,
         velocity: Math.round(clamp(vel, 1, 127)) });
     }
+  });
+  // roles that share a note (perc/perc2) can land on the same spot: keep the louder hit
+  var seen = {};
+  out = out.filter(function (n) {
+    var k = n.pitch + '@' + n.start_time, prev = seen[k];
+    if (!prev) { seen[k] = n; return true; }
+    if (n.velocity > prev.velocity) prev.velocity = n.velocity;
+    return false;
   });
   out.sort(function (a, b) { return a.start_time - b.start_time || a.pitch - b.pitch; });
   return out;
